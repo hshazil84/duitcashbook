@@ -73,18 +73,21 @@ create policy "upload own receipts" on storage.objects for insert to authenticat
 create policy "delete own receipts" on storage.objects for delete to authenticated
   using (bucket_id = 'receipts' and (storage.foldername(name))[1] = auth.uid()::text);
 
--- Every new account starts with four centres
-create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public as $$
+-- First visit: give the signed-in user four starter centres.
+-- Called from the app, so nothing is attached to auth.users and other apps
+-- sharing this Supabase project are not affected.
+create or replace function public.ensure_default_centres()
+returns void language plpgsql security invoker set search_path = public as $$
 begin
+  if auth.uid() is null then return; end if;
+  if exists (select 1 from public.cost_centres where user_id = auth.uid()) then return; end if;
   insert into public.cost_centres (user_id, name, color, sort_order) values
-    (new.id, 'Home',     '#1A8062', 1),
-    (new.id, 'Office',   '#3F76C4', 2),
-    (new.id, 'Centre 2', '#B26A00', 3),
-    (new.id, 'Centre 3', '#B13C8E', 4);
-  return new;
+    (auth.uid(), 'Home',     '#1A8062', 1),
+    (auth.uid(), 'Office',   '#3F76C4', 2),
+    (auth.uid(), 'Centre 2', '#B26A00', 3),
+    (auth.uid(), 'Centre 3', '#B13C8E', 4)
+  on conflict (user_id, name) do nothing;
 end $$;
 
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_user();
+revoke all on function public.ensure_default_centres() from public, anon;
+grant execute on function public.ensure_default_centres() to authenticated;

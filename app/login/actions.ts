@@ -14,6 +14,7 @@ export async function signIn(formData: FormData) {
     password: String(formData.get('password') ?? ''),
   })
   if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`)
+  await supabase.rpc('ensure_default_centres')
   redirect('/')
 }
 
@@ -27,6 +28,7 @@ export async function signUp(formData: FormData) {
   if (!data.session) {
     redirect(`/login?notice=${encodeURIComponent('Check your email to confirm your account.')}`)
   }
+  await supabase.rpc('ensure_default_centres')
   redirect('/')
 }
 
